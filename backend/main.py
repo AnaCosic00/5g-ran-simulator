@@ -15,13 +15,13 @@ from .schemas import (
     DeviceResponse, Health, ResetRequest, SimulationConfig, SimulationState,
     SimulationStatus, StartRequest, StationResponse, StepRequest,
 )
-from .service import SimulationService
+from .service import HISTORY_LIMIT, SimulationService
 from .runner import LifecycleConflict, SimulationRunner
 from .websocket_manager import WebSocketManager
 
 ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
-Limit = Annotated[int, Query(ge=1, le=1000, description="Latest entries in chronological order")]
+Limit = Annotated[int, Query(ge=1, le=HISTORY_LIMIT, description="Latest entries in chronological order")]
 
 
 def create_app() -> FastAPI:

@@ -34,6 +34,7 @@ class Simulation:
         self.metrics_history: list[SimulationSnapshot] = []
         self.handover = handover or HandoverConfig()
         self.handover_history: list[HandoverEvent] = []
+        self._expired_handovers = 0
         self._associated = False
         rng = Random(42)
         self.base_stations = [
@@ -129,7 +130,15 @@ class Simulation:
 
     @property
     def total_handovers(self) -> int:
-        return len(self.handover_history)
+        return self._expired_handovers + len(self.handover_history)
+
+    def retain_recent_history(self, limit: int) -> None:
+        """Bound service memory while preserving cumulative KPIs across eviction."""
+        if limit < 1:
+            raise ValueError("History limit must be positive")
+        self._expired_handovers += max(0, len(self.handover_history) - limit)
+        del self.handover_history[:-limit]
+        del self.metrics_history[:-limit]
 
     def run(self, steps: int) -> None:
         """Print the starting state and each subsequent tick."""

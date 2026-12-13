@@ -143,3 +143,14 @@ def test_local_cors(client: TestClient) -> None:
             "Origin": origin, "Access-Control-Request-Method": "POST",
         })
         assert response.headers["access-control-allow-origin"] == origin
+
+
+def test_history_eviction_preserves_cumulative_counts(client: TestClient, monkeypatch) -> None:
+    monkeypatch.setattr("backend.service.HISTORY_LIMIT", 2)
+    client.post(RESET, json={"scenario": "demo"})
+    state = client.post(STEP, json={"steps": 50}).json()
+    assert state["metrics"]["total_handovers"] == 5
+    assert len(client.get("/api/handovers").json()) == 2
+    assert [s["tick"] for s in client.get(HISTORY).json()] == [49, 50]
+    assert client.post(STEP, json={"steps": 1}).json()["metrics"]["total_handovers"] == 5
+    assert client.post(RESET).json()["metrics"]["total_handovers"] == 0

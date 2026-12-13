@@ -1,4 +1,4 @@
-"""One shared, manually advanced simulation per application instance."""
+"""One shared simulation per application instance."""
 
 from dataclasses import asdict
 from threading import RLock
@@ -8,6 +8,8 @@ from .metrics import PerformanceConfig, SimulationSnapshot
 from .radio import RadioModel
 from .schemas import DeviceResponse, Scenario, SimulationConfig, SimulationState, StationResponse
 from .simulation import Simulation, handover_demo
+
+HISTORY_LIMIT = 1000
 
 
 class SimulationService:
@@ -50,6 +52,7 @@ class SimulationService:
         with self._lock:
             for _ in range(steps):
                 self._simulation.step()
+            self._simulation.retain_recent_history(HISTORY_LIMIT)
             return self.state()
 
     def state(self) -> SimulationState:

@@ -102,7 +102,10 @@ export function Controls({ state, disabled, control, error }: Props) {
         </button>
         <button
           className="md:ml-auto"
-          onClick={() => dialog.current?.showModal()}
+          onClick={() => {
+            dialog.current?.querySelector("form")?.reset();
+            dialog.current?.showModal();
+          }}
         >
           <SlidersHorizontal />
           Configure
