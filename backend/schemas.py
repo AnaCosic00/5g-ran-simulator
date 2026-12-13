@@ -4,9 +4,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .handover import HandoverEvent
 from .metrics import CellMetrics, DeviceMetrics, NetworkMetrics
 
 Scenario = Literal["default", "demo"]
+Lifecycle = Literal["stopped", "running", "paused"]
 
 
 class RequestModel(BaseModel):
@@ -15,6 +17,18 @@ class RequestModel(BaseModel):
 
 class StepRequest(RequestModel):
     steps: int = Field(ge=1, le=100)
+
+
+class StartRequest(RequestModel):
+    update_interval_s: float = Field(1.0, ge=0.1, le=5, description="Wall seconds per tick")
+
+
+class SimulationStatus(BaseModel):
+    status: Lifecycle
+    tick: int
+    timestamp_s: float
+    update_interval_s: float
+    connected_clients: int
 
 
 class ResetRequest(RequestModel):
@@ -75,3 +89,10 @@ class SimulationState(BaseModel):
     devices: list[DeviceResponse]
     base_stations: list[StationResponse]
     metrics: NetworkMetrics
+
+
+class StateMessage(SimulationState):
+    type: Literal["state"] = "state"
+    status: Lifecycle
+    update_interval_s: float
+    new_handovers: list[HandoverEvent]

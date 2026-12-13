@@ -24,7 +24,7 @@ HISTORY = "/api/metrics/history"
 def test_health_docs_and_initial_state(client: TestClient) -> None:
     assert client.get("/api/health").json() == {"status": "ok"}
     assert client.get("/docs").status_code == 200
-    assert len(client.get("/openapi.json").json()["paths"]) == 11
+    assert len(client.get("/openapi.json").json()["paths"]) == 15
     state = client.get(STATE).json()
     assert state["tick"] == state["timestamp_s"] == 0
     assert state["config"]["time_step"] == 1

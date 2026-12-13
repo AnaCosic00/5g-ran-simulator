@@ -1,6 +1,7 @@
 fastapi==0.168.0
 pydantic==2.14.4
 uvicorn==0.56.0
+websockets==17.4
 pytest==9.2.0
 httpx==0.29.0
 # Required by Starlette's TestClient in this environment
