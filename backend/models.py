@@ -26,3 +26,9 @@ class UserEquipment:
     velocity_y: float = 0.0
     serving_rsrp_dbm: float | None = None
     candidate_rsrp_dbm: dict[int, float] = field(default_factory=dict)
+    pending_target_id: int | None = None
+    pending_elapsed_s: float = 0.0
+
+    def reset_handover(self) -> None:
+        self.pending_target_id = None
+        self.pending_elapsed_s = 0.0

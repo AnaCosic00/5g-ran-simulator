@@ -1,8 +1,9 @@
-"""Simulate device movement with fixed initial station associations."""
+"""Simulate device movement, radio measurements and handovers."""
 
 from math import hypot, isfinite
 from random import Random
 
+from .handover import HandoverConfig, HandoverEvent, evaluate_handovers
 from .models import BaseStation, UserEquipment
 from .radio import RadioModel
 
@@ -17,6 +18,7 @@ class Simulation:
         time_step: float = 1.0,
         minimum_rsrp_dbm: float = -110.0,
         radio: RadioModel | None = None,
+        handover: HandoverConfig | None = None,
     ) -> None:
         if not isfinite(minimum_rsrp_dbm):
             raise ValueError("Minimum RSRP must be finite")
@@ -26,6 +28,8 @@ class Simulation:
             raise ValueError("time_step must be positive and finite")
         self.time_step = time_step
         self.tick = 0
+        self.handover = handover or HandoverConfig()
+        self.handover_history: list[HandoverEvent] = []
         self._associated = False
         rng = Random(42)
         self.base_stations = [
@@ -52,6 +56,7 @@ class Simulation:
         """Assign devices in list order, starting with all slots free."""
         loads = {station.id: 0 for station in self.base_stations}
         for device in self.devices:
+            device.reset_handover()
             available = [
                 station
                 for station in self.base_stations
@@ -104,6 +109,14 @@ class Simulation:
         self.move_devices()
         self.update_measurements()
         self.tick += 1
+        events = evaluate_handovers(
+            self.devices, self.base_stations, self.handover, self.tick, self.time_step
+        )
+        self.handover_history.extend(events)
+
+    @property
+    def total_handovers(self) -> int:
+        return len(self.handover_history)
 
     def run(self, steps: int) -> None:
         """Print the starting state and each subsequent tick."""
@@ -118,6 +131,14 @@ class Simulation:
 
     def print_results(self) -> None:
         print(f"\nTick {self.tick} | minimum RSRP {self.minimum_rsrp_dbm:g} dBm")
+        print(f"Total handovers: {self.total_handovers}")
+        for event in self.handover_history:
+            if event.tick == self.tick:
+                print(
+                    f"Handover at {event.timestamp_s:g} s | UE {event.ue_id}: "
+                    f"gNodeB {event.source_id} ({event.source_rsrp_dbm:.2f} dBm) -> "
+                    f"gNodeB {event.target_id} ({event.target_rsrp_dbm:.2f} dBm)"
+                )
         for station in self.base_stations:
             load = sum(
                 device.connected_base_station_id == station.id for device in self.devices
@@ -145,6 +166,20 @@ class Simulation:
             )
 
 
+def handover_demo() -> Simulation:
+    """One UE travels from station 1 toward station 2 at 10 m/s."""
+    simulation = Simulation()
+    simulation.base_stations = [BaseStation(1, 10, 50, 1), BaseStation(2, 90, 50, 1)]
+    simulation.devices = [UserEquipment(1, 10, 50, velocity_x=10)]
+    return simulation
+
+
 if __name__ == "__main__":
-    simulation = Simulation(time_step=1.0)
-    simulation.run(steps=5)
+    from argparse import ArgumentParser
+
+    parser = ArgumentParser()
+    parser.add_argument("--demo", action="store_true", help="Run the handover example")
+    if parser.parse_args().demo:
+        handover_demo().run(steps=8)
+    else:
+        Simulation().run(steps=5)
