@@ -4,6 +4,7 @@ from math import hypot, isfinite
 from random import Random
 
 from .handover import HandoverConfig, HandoverEvent, evaluate_handovers
+from .metrics import PerformanceConfig, SimulationSnapshot, build_snapshot
 from .models import BaseStation, UserEquipment
 from .radio import RadioModel
 
@@ -19,6 +20,7 @@ class Simulation:
         minimum_rsrp_dbm: float = -110.0,
         radio: RadioModel | None = None,
         handover: HandoverConfig | None = None,
+        performance: PerformanceConfig | None = None,
     ) -> None:
         if not isfinite(minimum_rsrp_dbm):
             raise ValueError("Minimum RSRP must be finite")
@@ -28,6 +30,8 @@ class Simulation:
             raise ValueError("time_step must be positive and finite")
         self.time_step = time_step
         self.tick = 0
+        self.performance = performance or PerformanceConfig()
+        self.metrics_history: list[SimulationSnapshot] = []
         self.handover = handover or HandoverConfig()
         self.handover_history: list[HandoverEvent] = []
         self._associated = False
@@ -71,6 +75,14 @@ class Simulation:
             loads[nearest.id] += 1
         self.update_measurements()
         self._associated = True
+        self.metrics_history.append(self._snapshot())
+
+    def _snapshot(self) -> SimulationSnapshot:
+        return build_snapshot(
+            self.devices, self.base_stations, self.performance,
+            tick=self.tick, timestamp_s=self.tick * self.time_step,
+            minimum_rsrp_dbm=self.minimum_rsrp_dbm, total_handovers=self.total_handovers,
+        )
 
     def update_measurements(self) -> None:
         """Measure every station, including full cells, without changing connections."""
@@ -113,6 +125,7 @@ class Simulation:
             self.devices, self.base_stations, self.handover, self.tick, self.time_step
         )
         self.handover_history.extend(events)
+        self.metrics_history.append(self._snapshot())
 
     @property
     def total_handovers(self) -> int:
@@ -139,12 +152,30 @@ class Simulation:
                     f"gNodeB {event.source_id} ({event.source_rsrp_dbm:.2f} dBm) -> "
                     f"gNodeB {event.target_id} ({event.target_rsrp_dbm:.2f} dBm)"
                 )
-        for station in self.base_stations:
-            load = sum(
-                device.connected_base_station_id == station.id for device in self.devices
+        snapshot = self.metrics_history[-1] if self.metrics_history else self._snapshot()
+        network = snapshot.network
+
+        def display(value: float | None) -> str:
+            return "N/A" if value is None else f"{value:.2f}"
+
+        print(
+            f"Network at {snapshot.timestamp_s:g} s | devices={network.total_devices} "
+            f"connected={network.connected_devices} disconnected={network.disconnected_devices} "
+            f"coverage={network.coverage_percent:.1f}%"
+        )
+        print(
+            f"Estimated throughput={network.total_throughput_mbps:.2f} Mbps | "
+            f"Connected UE averages: {display(network.average_throughput_mbps)} Mbps, "
+            f"RSRP={display(network.average_rsrp_dbm)} dBm, "
+            f"SINR={display(network.average_sinr_db)} dB, "
+            f"latency={display(network.average_latency_ms)} ms"
+        )
+        for station, cell in zip(self.base_stations, snapshot.cells):
+            print(
+                f"gNodeB {station.id} ({station.x}, {station.y}) m  "
+                f"{cell.connected_devices}/{cell.max_capacity} devices "
+                f"load={cell.load_percent:.1f}% | {cell.throughput_mbps:.2f} Mbps"
             )
-            print(f"gNodeB {station.id} ({station.x}, {station.y}) m  "
-                  f"{load}/{station.max_capacity} devices")
 
         print()
         for device in self.devices:
