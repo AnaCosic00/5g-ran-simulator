@@ -21,3 +21,5 @@ class UserEquipment:
     x: float
     y: float
     connected_base_station_id: int | None = None
+    velocity_x: float = 0.0
+    velocity_y: float = 0.0
