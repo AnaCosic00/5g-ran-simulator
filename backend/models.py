@@ -1,6 +1,6 @@
-"""Objects in the virtual network."""
+"""Positions are in meters and velocity components are in meters per second."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -11,6 +11,7 @@ class BaseStation:
     x: float
     y: float
     max_capacity: int
+    reference_signal_power_dbm: float = 20.0
 
 
 @dataclass
@@ -23,3 +24,5 @@ class UserEquipment:
     connected_base_station_id: int | None = None
     velocity_x: float = 0.0
     velocity_y: float = 0.0
+    serving_rsrp_dbm: float | None = None
+    candidate_rsrp_dbm: dict[int, float] = field(default_factory=dict)
